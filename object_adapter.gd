@@ -4462,6 +4462,41 @@ class UnidotPrefabInstance:
 			if uprops.has("m_Name"):
 				var m_Name: String = uprops["m_Name"]
 				state.add_prefab_rename(fileID, m_Name)
+
+			# Prefab variants: the modification's fileID is not in the base
+			# prefab's nodepath map, so the material override below would be
+			# dropped with a FAIL. Synty uses variants for its colour alternates,
+			# so that is a lot of silently wrong materials. Ported from
+			# hlarsen/unidot_importer 7d0b8b1 ("dumb workaround for prefab
+			# variant materials"). Reached only where unidot already fails.
+			if target_nodepath.is_empty():
+				var has_material_override: bool = false
+				for k in uprops.keys():
+					if k.begins_with("m_Materials"):
+						has_material_override = true
+						break
+				if has_material_override:
+					var mesh_renderer_paths: Array = []
+					for k in target_prefab_meta.fileid_to_utype:
+						if target_prefab_meta.fileid_to_utype[k] == 23:  # MeshRenderer
+							var np: NodePath = target_prefab_meta.fileid_to_nodepath.get(k, NodePath())
+							if not np.is_empty() and not mesh_renderer_paths.has(np):
+								mesh_renderer_paths.append(np)
+					if len(mesh_renderer_paths) == 1:
+						var mr_node: Node = instanced_scene.get_node(mesh_renderer_paths[0])
+						if mr_node != null:
+							var mat_override_obj: UnidotObject = adapter.instantiate_unidot_object_from_utype(meta, fileID, 23)
+							var mat_converted: Dictionary = mat_override_obj.convert_properties(mr_node, uprops)
+							mat_override_obj.apply_component_props(mr_node, mat_converted)
+							for key in mat_converted:
+								if key.begins_with("_materials/"):
+									var idx: int = key.split("/")[1].to_int()
+									log_debug("Prefab variant: surface_material_override/" + str(idx) + " = " + str(mat_converted[key]))
+									mr_node.set("surface_material_override/" + str(idx), mat_converted[key])
+					else:
+						log_warn("Cannot apply prefab variant material override: found " + str(len(mesh_renderer_paths)) + " MeshRenderers, expected 1", "m_Materials", virtual_unidot_object)
+				continue
+
 			var existing_node = instanced_scene.get_node(target_nodepath)
 			if uprops.get("m_Controller", [null, 0])[1] != 0:
 				var animtree: AnimationTree = null
