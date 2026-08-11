@@ -912,7 +912,10 @@ class UnidotMaterial:
 			if metallic_gloss_texture_ref.is_empty() or metallic_gloss_texture_ref[1] == 0:
 				metallic_gloss_texture_ref = get_texture_ref(texProperties, "_MetallicSmoothness")
 			if metallic_gloss_texture_ref.is_empty() or metallic_gloss_texture_ref[1] == 0:
-				metallic_gloss_texture_ref = get_texture_ref(texProperties, "_Metallic_Map")
+				for shadergraph_name in ["_Metallic_Smoothness_Map", "_MetallicGloss_Map", "_Metallic_Map"]:
+					metallic_gloss_texture_ref = get_texture_ref(texProperties, shadergraph_name)
+					if not metallic_gloss_texture_ref.is_empty() and metallic_gloss_texture_ref[1] != 0:
+						break
 			if not metallic_gloss_texture_ref.is_empty() and metallic_gloss_texture_ref[1] != 0:
 				metallic_gloss_texture_ref[1] = -metallic_gloss_texture_ref[1]
 				if not is_equal_approx(get_float(floatProperties, "_GlossMapScale", 1.0), 0.0):
